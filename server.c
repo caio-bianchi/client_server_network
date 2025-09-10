@@ -44,7 +44,7 @@ int main(int argc, char *argv[])
 
     l = listen(s, QUEUE_SIZE); /* especifica tamanho da fila */
     if (l < 0) fatal("listen failed");
-
+    
     /* O soquete agora está preparado e vinculado. Espera conexão e a processa. */
     while (1) {
         sa = accept(s, 0, 0); /* bloqueia solicitação de conexão. 
@@ -55,7 +55,7 @@ int main(int argc, char *argv[])
         if (sa < 0) fatal("accept failed");
 
         read(sa, buf, BUF_SIZE); /* lê nome do arquivo do soquete e coloca no buffer */
-
+        // teste git
         /* Captura e retorna o arquivo. */
         fd = open(buf, O_RDONLY); /* abre arquivo para ser enviado de volta. File descriptor. */
         if (fd < 0) fatal("open failed");
