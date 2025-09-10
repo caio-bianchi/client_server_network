@@ -43,7 +43,7 @@ int main(int argc, char **argv)
 
     /* Conexão agora estabelecida. Envia nome do arquivo com byte 0 no final. */
     /* Ex: MYGET localhost filename.txt*/
-    
+    // teste git
     if (strcmp("MyLastAccess", argv[1]) == 0) {
         strcpy(buf, "MYLASTACCESS: \nClient-ID: ");
         strcat(buf, argv[2]);
