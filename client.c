@@ -14,10 +14,27 @@
 #define SERVER_PORT 12345       /* arbitrário, mas cliente e servidor devem combinar */
 #define BUF_SIZE 4096           /* tamanho do bloco de transferência */
 
+
 void fatal(char *string)
 {
     printf("%s\n", string);
     exit(1);
+}
+
+char* generateGetMessage(char *client_id, char* file_name)
+{
+    size_t len = strlen(client_id) + strlen(" MYGET ") + strlen(file_name) + strlen(" CZP") + 1;
+    char *message = malloc(len);
+    snprintf(message, len, "%s MYGET %s CZP", client_id, file_name);
+    return message;
+}
+
+char* generateLastAccessMessage(char *client_id)
+{
+    size_t len = strlen(client_id) + strlen(" MYLASTACCESS ") + strlen(" CZP") + 1;
+    char *message = malloc(len);
+    snprintf(message, len, "%s MYLASTACCESS CZP", client_id);
+    return message;
 }
 
 int main(int argc, char **argv)
@@ -27,8 +44,8 @@ int main(int argc, char **argv)
     struct hostent *h;          /* informações sobre servidor */
     struct sockaddr_in channel; /* mantém endereço IP */
 
-    if (argc != 3) fatal("Usage: client server-name file-name");
-    h = gethostbyname(argv[1]); /* pesquisa endereço IP do host */
+    //if (argc != 3) fatal("Usage: client server-name file-name");
+    h = gethostbyname(argv[2]); /* pesquisa endereço IP do host */
     if (!h) fatal("gethostbyname failed");
 
     s = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -41,14 +58,20 @@ int main(int argc, char **argv)
     c = connect(s, (struct sockaddr *) &channel, sizeof(channel));
     if (c < 0) fatal("connect failed");
 
-    /* Conexão agora estabelecida. Envia nome do arquivo com byte 0 no final. */
-    /* Ex: MYGET localhost filename.txt*/
-    // teste git
-    if (strcmp("MyLastAccess", argv[1]) == 0) {
-        strcpy(buf, "MYLASTACCESS: \nClient-ID: ");
-        strcat(buf, argv[2]);
-    } else ()
-    write(s, argv[2], strlen(argv[2]) + 1);
+    /* Conexão agora estabelecida. */
+    char *client_id = argv[1];
+    char *server_ip = argv[2];
+    char *command = argv[3];
+    char *msg;
+
+    if (strcmp("MyLastAccess", command) == 0) {
+        msg = generateLastAccessMessage(client_id);
+    } else {
+        char *file_name = argv[4];
+        msg = generateGetMessage(client_id, file_name);
+    }
+
+    write(s, msg, strlen(msg));
 
     /* Captura o arquivo e o escreve na saída padrão. */
     while (1) {
