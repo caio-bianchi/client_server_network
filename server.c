@@ -3,9 +3,14 @@
 /* Este é o código do servidor */
 #include <sys/types.h>
 #include <sys/fcntl.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <netdb.h>
+// #include <sys/socket.h>
+// #include <netinet/in.h>
+// #include <netdb.h>
+
+// Para windows
+#include <winsock2.h>
+#include <ws2tcpip.h>
+
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +32,11 @@ int main(int argc, char *argv[])
     time_t last_access = NULL;
     char buf[BUF_SIZE];         /* buffer para arquivo de saída */
     struct sockaddr_in channel; /* mantém endereço IP */
+    const char *delim = " ";    // delimitador de token
+    char *token,
+         *id_client,
+         *file_name;                
+    
 
     /* Monta estrutura de endereços para vincular ao soquete. */
     memset(&channel, 0, sizeof(channel));
@@ -55,7 +65,28 @@ int main(int argc, char *argv[])
         if (sa < 0) fatal("accept failed");
 
         read(sa, buf, BUF_SIZE); /* lê nome do arquivo do soquete e coloca no buffer */
-        // teste git
+        
+        // Acessa o buffer e separa as informacoes
+        token = strtok(buf, delim);
+        while (token != NULL) {
+            id_client = token;
+            token = strtok(NULL, delim);
+            if (strcmp("MYGET", token) == 0) {
+                token = strtok(NULL, delim);
+                file_name = token;
+                token = strtok(NULL, delim);
+                if (strcmp("CZP", token) == 0) {
+                    printf("Mensagem recebida com sucesso!\n");
+                }
+            } else if (strcmp("MYLASTACCESS", token) == 0) {
+                break;
+            } else
+                printf("Comando invalido\n");
+        }
+
+        
+
+
         /* Captura e retorna o arquivo. */
         fd = open(buf, O_RDONLY); /* abre arquivo para ser enviado de volta. File descriptor. */
         if (fd < 0) fatal("open failed");
