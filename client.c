@@ -51,23 +51,6 @@ int main(int argc, char **argv)
     char *server_ip_string = argv[2]; // IP em formato de string
     char *command = argv[3];
 
-    s = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s < 0) fatal("socket");
-    memset(&channel, 0, sizeof(channel));
-    channel.sin_family = AF_INET; // usando enderecos IPV4
-    channel.sin_port = htons(SERVER_PORT);
-
-    channel.sin_addr.s_addr = inet_addr(server_ip_string); // a funcao inet_addr converte o ip de string para o formato binario
-    if (channel.sin_addr.s_addr < 0) {
-        fatal("inet_addr failed: Endereço IP inválido");
-    }
-
-//    memcpy(&channel.sin_addr.s_addr, h->h_addr, h->h_length);
-
-    c = connect(s, (struct sockaddr *) &channel, sizeof(channel));
-    if (c < 0) fatal("connect failed");
-
-    /* Conexão agora estabelecida. */
     char *msg;
 
     if (strcmp("MyLastAccess", command) == 0) {
@@ -79,10 +62,26 @@ int main(int argc, char **argv)
         fatal("command does not exist");
     }
 
+    s = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s < 0) fatal("socket");
+    memset(&channel, 0, sizeof(channel));
+    channel.sin_family = AF_INET; // usando enderecos IPV4
+    channel.sin_port = htons(SERVER_PORT);
+
+    channel.sin_addr.s_addr = inet_addr(server_ip_string); // a funcao inet_addr converte o ip de string para o formato binario
+    if (channel.sin_addr.s_addr < 0) {
+        fatal("inet_addr failed: Endereço IP inválido");
+    }
+
+    c = connect(s, (struct sockaddr *) &channel, sizeof(channel));
+    if (c < 0) fatal("connect failed");
+
+    /* Conexão agora estabelecida. */
+
+    // Envia o Request para o Server
     write(s, msg, strlen(msg));
 
     // Lê a mensagem do soquete e coloca no buffer
-
 
     /* Captura o arquivo e o escreve na saída padrão. */
     while (1) {
