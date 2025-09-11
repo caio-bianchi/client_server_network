@@ -19,12 +19,59 @@
 #define SERVER_PORT 12345       /* arbitrário, mas cliente e servidor devem combinar. eh a porta de escuta do servidor. */
 #define BUF_SIZE 4096           /* tamanho do bloco de transferência */
 #define QUEUE_SIZE 10
+#define MYGET 1
+#define MYLASTACCESS 2
+#define ERROR -1
+
+#define TRUE        1
+#define FALSE       0
+#define boolean   int
 
 void fatal(char *string)
 {
     printf("%s\n", string);
     exit(1);
 }
+
+boolean getTypeMessage(char *token) {
+    if (strcmp("MYGET",token) == 0) {
+        return MYGET;
+    } else if (strcmp("MYSLASTACCESS", token) == 0) {
+        return MYLASTACCESS;
+    } else {
+        return ERROR;
+    }
+}
+
+void decodeMessage(char *buf, char **id_client, char **file_name) {
+    char *token = NULL;
+    const char *delim = " ";
+    boolean type;
+
+    token = strtok(buf, delim);
+    *id_client = token;
+    token = strtok(NULL, delim);
+    type = getMessageType(token);
+    if (type == MYGET) {
+        token = strtok(NULL, delim);
+        *file_name = token;
+        token = strtok(NULL, delim);
+        if (strcmp("CZP", token) == 0) {
+            printf("Mensagem recebida com sucesso!\n");
+        }
+    } else if (type == MYLASTACCESS) {
+        token = strtok(NULL, delim);
+
+        if (strcmp("CZP", token) == 0) {
+            printf("Mensagem recebida com sucesso!\n");
+        }
+    } else if (type == ERROR) {
+        fatal("Comando invalido\n");
+    }
+
+}
+
+
 
 int main(int argc, char *argv[])
 {
@@ -67,34 +114,17 @@ int main(int argc, char *argv[])
         read(sa, buf, BUF_SIZE); /* lê nome do arquivo do soquete e coloca no buffer */
         
         // Acessa o buffer e separa as informacoes
-        token = strtok(buf, delim);
-        while (token != NULL) {
-            id_client = token;
-            token = strtok(NULL, delim);
-            if (strcmp("MYGET", token) == 0) {
-                token = strtok(NULL, delim);
-                file_name = token;
-                token = strtok(NULL, delim);
-                if (strcmp("CZP", token) == 0) {
-                    printf("Mensagem recebida com sucesso!\n");
-                }
-            } else if (strcmp("MYLASTACCESS", token) == 0) {
-                break;
-            } else
-                printf("Comando invalido\n");
-        }
-
         
-
+        decodeMessage(buf, &id_client, &file_name);
 
         /* Captura e retorna o arquivo. */
-        fd = open(buf, O_RDONLY); /* abre arquivo para ser enviado de volta. File descriptor. */
+        fd = open(file_name, O_RDONLY); /* abre arquivo para ser enviado de volta. File descriptor. */
         if (fd < 0) fatal("open failed");
 
         while (1) { // envio em si do arquivo
             bytes = read(fd, buf, BUF_SIZE); /* lê do arquivo */
-            if (bytes <= 0) break;          /* verifica se é final do arquivo */
-            write(sa, buf, bytes);          /* grava bytes no soquete */
+            if (bytes <= 0) break;           /* verifica se é final do arquivo */
+            write(sa, buf, bytes);           /* grava bytes no soquete */
         }
         close(fd);  /* fecha arquivo */
         close(sa);  /* fecha conexão */
