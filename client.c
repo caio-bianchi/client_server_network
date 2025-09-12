@@ -79,7 +79,7 @@ char *generateLastAccessMessage(char *client_id)
 
 void process_myget_message(char *filename, char *content_start, size_t content_length, int numBytes, char *buffer, int socket_desc)
 {
-    int fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC); // Se o arquivo nao existir, cria. Se ele ja existir, apaga tudo e escreve de novo.
+    int fd = open(filename, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR); // Se o arquivo nao existir, cria. Se ele ja existir, apaga tudo e escreve de novo. Com permissões de escrita e leitura.
 
     // Potencialmente eu já li alguns bytes do conteúdo, então não preciso lê-los novamente.... MEIO BRONCO, CORRIGIR DPS
     // content_start - buffer = header_size
@@ -118,12 +118,10 @@ void process_myget_message(char *filename, char *content_start, size_t content_l
 
 void process_mylastaccess_message(char *content_start, size_t content_length)
 {
-    printf("Resposta do MyLastAccess: ");
     if (content_start > 0)
     {
         write(1, content_start, content_length); /* escreve na saída padrão */
     }
-    printf("\n");
 }
 
 void process_OK_message(char *buffer, char *command, char *filename, int numBytes, int socket_desc)
