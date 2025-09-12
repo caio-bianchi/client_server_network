@@ -11,6 +11,9 @@
 
 // Constantes
 #define BUF_SIZE 4096
+#define DEFAULT_SERVER_PORT 12345 // Server port to be used when both server and client are in localhost or when they are in local network
+#define CMD_GET "MyGet"
+#define CMD_LAST "MyLastAccess"
 
 // Configura e conecta o socket ao servidor
 int setup_connection(char *server_ip_string, int server_port);
@@ -48,7 +51,8 @@ void process_ERROR_message(char *buffer);
 // Processamento de respostas do servidor
 void process_server_response(int socket_desc,
                             char *command,
-                            char *filename);
+                            char *filename,
+                        char *buffer);
 
 
 // Gera a mensagem de request com base no comando e argumentos
