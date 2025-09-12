@@ -10,11 +10,10 @@
 #include <string.h>
 
 // Constantes
-#define SERVER_PORT 12345
 #define BUF_SIZE 4096
 
 // Configura e conecta o socket ao servidor
-int setup_connection(char *server_ip_string);
+int setup_connection(char *server_ip_string, int server_port);
 
 // Função utilitária para falha
 void fatal(char *string);

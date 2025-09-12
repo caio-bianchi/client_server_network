@@ -1,23 +1,37 @@
 #include "client.h"
 
+#define DEFAULT_SERVER_PORT 12345 // Server port to be used when both server and client are in localhost or when they are in local network
+
+// ./client {id} {ip} {port} MyGet {filename}
+// ./client {id} {ip} {port} MyLastAccess
 
 int main(int argc, char **argv)
 {
-    if (!(argc == 4 || argc == 5))
-        fatal("Usage:\n client client-id server-ip MyGet file-name\n or\n client client-id server-ip MyLastAccess");
+    if (!(argc == 4 || argc == 5 || argc == 6))
+        fatal("Usage:\n client client-id server-ip MyGet file-name\n or\n client client-id server-ip MyLastAccess");//adc optional server_port
         
     int socket_desc;
     char buf[BUF_SIZE]; /* buffer para arquivo de entrada */
     char *file_name = NULL,
          *server_ip_string = argv[2], // IP em formato de string
-         *command = argv[3],
+         *command = argv[4],
+         *server_port_str = argv[3],
          *msg;
+
+    int server_port;
+
+    if(strcmp(server_port_str, "def") == 0){
+        server_port = DEFAULT_SERVER_PORT;
+    }
+    else{
+        server_port = atoi(server_port_str);
+    }
 
     /* Geração da mensagem conforme o comando */
     msg = generate_message(argc, argv, &file_name);
 
     /* Setup da Conexão */
-    socket_desc = setup_connection(server_ip_string);
+    socket_desc = setup_connection(server_ip_string, server_port);
 
     /* Envia o Request para o Server */
     write(socket_desc, msg, strlen(msg));
@@ -28,7 +42,7 @@ int main(int argc, char **argv)
     close(socket_desc);
 }
 
-int setup_connection(char *server_ip_string)
+int setup_connection(char *server_ip_string, int server_port)
 {
     int socket_desc, cnx;
     struct sockaddr_in channel; /* mantém endereço IP */
@@ -39,7 +53,7 @@ int setup_connection(char *server_ip_string)
 
     memset(&channel, 0, sizeof(channel));
     channel.sin_family = AF_INET; // usando endereços IPV4
-    channel.sin_port = htons(SERVER_PORT);
+    channel.sin_port = htons(server_port);
 
     channel.sin_addr.s_addr = inet_addr(server_ip_string); // converte IP de string para formato binário
     if (channel.sin_addr.s_addr < 0)
@@ -121,7 +135,7 @@ void process_myget_message(char *filename, char *content_start, size_t content_l
     }
     else
     {
-        // Caso contrário, informa o erro e remove o arquivo parcial
+        // Caso contrário, informa o erro
         fatal("Transferência incompleta. O arquivo pode estar corrompido.\n"); 
     }
 }
@@ -222,8 +236,10 @@ void process_server_response(int socket_desc, char *command, char *filename)
 
 char *generate_message(int argc, char **argv, char **file_name)
 {
+    // ./client {id} {ip} {port} MyGet {filename}
+    // ./client {id} {ip} {port} MyLastAccess
     char *client_id = argv[1];
-    char *command = argv[3];
+    char *command = argv[4];
     char *msg = NULL;
 
     if (strcmp("MyLastAccess", command) == 0)
@@ -232,7 +248,7 @@ char *generate_message(int argc, char **argv, char **file_name)
     }
     else if (strcmp("MyGet", command) == 0)
     {
-        *file_name = argv[4];
+        *file_name = argv[5];
         msg = generateGetMessage(client_id, *file_name);
     }
     else
