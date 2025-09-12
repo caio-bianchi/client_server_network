@@ -6,6 +6,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <netdb.h>
+#include <sys/stat.h>
 
 #include <string.h>
 #include <stdio.h>
@@ -160,8 +161,13 @@ int main(int argc, char *argv[])
                 close(sa);
                 continue;
             }
-            strcpy(msg, "CZP OK\n");
+            
+            struct stat st;
+            fstat(fd, &st);
+            int content_len = st.st_size;
+            snprintf(msg, sizeof(msg), "CZP OK\nContent-Length: %d\n", content_len);
             write(sa, msg, strlen(msg));
+
             while(1) {
                 bytes = read(fd, buf, BUF_SIZE);
                 if (bytes <= 0) break;
@@ -169,15 +175,20 @@ int main(int argc, char *argv[])
             }
             close(fd);
         } else if (msg_type == MYLASTACCESS) {
+            char body[128];
             client_index = findId(id_client, v_ids, num_clients);
-            strcpy(msg, "CZP OK\n");
             if (client_index == -1) {
-                snprintf(msg, sizeof(msg), "CZP OK\nnull\n");
+                strcpy(body, "null\n");
             } else {
                 char *time_str = ctime(&v_lastacc[client_index]);
-                snprintf(msg, sizeof(msg), "CZP OK\n%s", time_str);
+                strncpy(body, time_str, sizeof(body) - 1);
+                body[sizeof(body) - 1] = '\0'; 
             }
-            write(sa, msg, strlen(msg));
+            int content_len = strlen(body);
+            snprintf(msg, sizeof(msg), "CZP OK\nContent-Length: %d\n", content_len);
+
+            write(sa, msg, strlen(msg));  
+            write(sa, body, content_len); 
         }
         close(sa);  /* fecha conexão */
     }
