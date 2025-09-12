@@ -113,7 +113,17 @@ void process_myget_message(char *filename, char *content_start, size_t content_l
     }
 
     close(fd);
-    printf("Arquivo salvo com sucesso!\n");
+
+    if (remaining_bytes == 0)
+    {
+        // Só exibe sucesso se todos os bytes foram recebidos
+        printf("Arquivo '%s' salvo com sucesso!\n", filename);
+    }
+    else
+    {
+        // Caso contrário, informa o erro e remove o arquivo parcial
+        fatal("Transferência incompleta. O arquivo pode estar corrompido.\n"); 
+    }
 }
 
 void process_mylastaccess_message(char *content_start, size_t content_length, int numBytes, char *buffer, int socket_desc)
