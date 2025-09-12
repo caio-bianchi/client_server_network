@@ -85,6 +85,12 @@ int findId (char *id, char **id_vector, int num_clients) {
     return -1;
 }
 
+int getContentLength (int fd) {
+    struct stat st;
+    fstat(fd, &st);
+    return st.st_size;
+}
+
 int main(int argc, char *argv[])
 {
     int s, b, l, fd, sa, bytes, on = 1;
@@ -162,17 +168,16 @@ int main(int argc, char *argv[])
                 continue;
             }
             
-            struct stat st;
-            fstat(fd, &st);
-            int content_len = st.st_size;
+            int content_len = getContentLength(fd);
             snprintf(msg, sizeof(msg), "CZP OK\nContent-Length: %d\n", content_len);
             write(sa, msg, strlen(msg));
-
+            // Imprime o arquivo no socket, bloco a bloco
             while(1) {
                 bytes = read(fd, buf, BUF_SIZE);
                 if (bytes <= 0) break;
                 write(sa, buf, bytes);
             }
+            // Fecha a conexão
             close(fd);
         } else if (msg_type == MYLASTACCESS) {
             char body[128];
