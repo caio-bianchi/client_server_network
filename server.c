@@ -31,10 +31,6 @@ void fatal(char *string)
     exit(1);
 }
 
-char* parseMessage(boolean msg_type, int sa) {
-    
-}
-
 boolean getMessageType(char *token) {
     if (strcmp("MYGET",token) == 0) {
         return MYGET;
@@ -75,21 +71,17 @@ void writeErrorMsg (char *string, int sa) {
     write(sa, string, strlen(string));
 }
 
-void updateIdTime (char *id, char **id_vector, time_t *time_vector, time_t now_time, int *num_clients) {
+int findId (char *id, char **id_vector, int num_clients) {
     boolean found = FALSE;
     int i = 0;
-    while (i < *num_clients && !found) {
+    while (i < num_clients && !found) {
         if (strcmp(id_vector[i], id) == 0) {
-            time_vector[i] = now_time;
             found = TRUE;
+            return i;
         }
         i++;
     }
-    if (!found) {
-        id_vector[*num_clients] = strdup(id);
-        time_vector[*num_clients] = now_time;
-        (*num_clients)++;
-    }
+    return -1;
 }
 
 int main(int argc, char *argv[])
@@ -101,11 +93,13 @@ int main(int argc, char *argv[])
     char *token,
          *id_client,
          *file_name,
-         *msg;      
+         msg[128];      
     boolean msg_type;
+    int client_index;
 
     char *v_ids [MAX_CLIENTS];
     time_t v_lastacc [MAX_CLIENTS];
+    time_t now;
     int num_clients = 0;
 
 
@@ -147,22 +141,45 @@ int main(int argc, char *argv[])
         if (msg_type == ERROR) {
             writeErrorMsg("CZP ERROR\nInvalid Command\n", sa);
         } else if (msg_type == MYGET) {
-            updateIdTime(id_client, v_ids, v_lastacc, time(NULL), &num_clients);
+            // Verificar em qual index que o cliente esta
+            client_index = findId(id_client, v_ids, num_clients);
+            time(&now);
+            // Se ele nao estiver na lista, adiciona e atualiza o numero de clientes
+            if (client_index == -1) {
+                v_ids[num_clients] = strdup(id_client);
+                v_lastacc[num_clients] = now;
+                num_clients++;
+            } else {
+                // caso ele esteja, atualiza seu ultimo acesso
+                v_lastacc[client_index] = now;
+            }
+            // Abre o arquivo
             fd = open(file_name, O_RDONLY);
             if (fd < 0) {
                 writeErrorMsg("CZP ERROR\nFile Not Found\n", sa);
+                close(sa);
                 continue;
             }
+            strcpy(msg, "CZP OK\n");
+            write(sa, msg, strlen(msg));
             while(1) {
                 bytes = read(fd, buf, BUF_SIZE);
                 if (bytes <= 0) break;
                 write(sa, buf, bytes);
             }
-            // fecha arquivo
             close(fd);
         } else if (msg_type == MYLASTACCESS) {
-            continue;
+            client_index = findId(id_client, v_ids, num_clients);
+            strcpy(msg, "CZP OK\n");
+            if (client_index == -1) {
+                snprintf(msg, sizeof(msg), "CZP OK\nnull\n");
+            } else {
+                char *time_str = ctime(&v_lastacc[client_index]);
+                snprintf(msg, sizeof(msg), "CZP OK\n%s", time_str);
+            }
+            write(sa, msg, strlen(msg));
         }
         close(sa);  /* fecha conexão */
     }
+    free(v_ids);
 }
