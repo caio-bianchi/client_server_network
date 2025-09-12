@@ -5,13 +5,7 @@
 
 int main(int argc, char **argv)
 {
-    if (argc < 4 ||
-        (strcmp(argv[4], CMD_GET) == 0 && argc != 6) ||
-        (strcmp(argv[4], CMD_LAST) == 0 && argc != 5))
-    {
-        fatal("Usage:\n ./client {id} {ip} {port} MyGet {filename}\n"
-              " or\n ./client {id} {ip} {port} MyLastAccess\n");
-    }
+    check_user_params(argc, argv);
 
     int socket_desc;
     char buffer[BUF_SIZE]; /* buffer para arquivo de entrada */
@@ -258,4 +252,14 @@ char *generate_message(int argc, char **argv, char **file_name)
     }
 
     return msg;
+}
+
+void check_user_params(int argc, char **argv){
+    if (argc < 4 ||
+        (strcmp(argv[4], CMD_GET) == 0 && argc != 6) ||
+        (strcmp(argv[4], CMD_LAST) == 0 && argc != 5))
+    {
+        fatal("Usage:\n ./client {id} {ip} {port} MyGet {filename}\n"
+              " or\n ./client {id} {ip} {port} MyLastAccess\n");
+    }
 }

@@ -57,3 +57,5 @@ void process_server_response(int socket_desc,
 
 // Gera a mensagem de request com base no comando e argumentos
 char *generate_message(int argc, char **argv, char **file_name);
+
+void check_user_params(int argc, char **argv);
