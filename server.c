@@ -3,29 +3,28 @@
 /* Este é o código do servidor */
 #include <sys/types.h>
 #include <sys/fcntl.h>
-// #include <sys/socket.h>
-// #include <netinet/in.h>
-// #include <netdb.h>
-
-// Para windows
-#include <winsock2.h>
-#include <ws2tcpip.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <netdb.h>
+#include <sys/stat.h>
 
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
 
+#define MAX_CLIENTS   100
 #define SERVER_PORT 12345       /* arbitrário, mas cliente e servidor devem combinar. eh a porta de escuta do servidor. */
-#define BUF_SIZE 4096           /* tamanho do bloco de transferência */
-#define QUEUE_SIZE 10
-#define MYGET 1
-#define MYLASTACCESS 2
-#define ERROR -1
+#define BUF_SIZE     4096           /* tamanho do bloco de transferência */
+#define QUEUE_SIZE     10
+#define MYGET           1
+#define MYLASTACCESS    2
+#define ERROR          -1
 
-#define TRUE        1
-#define FALSE       0
-#define boolean   int
+#define TRUE            1
+#define FALSE           0
+#define boolean       int
+
 
 void fatal(char *string)
 {
@@ -33,10 +32,10 @@ void fatal(char *string)
     exit(1);
 }
 
-boolean getTypeMessage(char *token) {
+boolean getMessageType(char *token) {
     if (strcmp("MYGET",token) == 0) {
         return MYGET;
-    } else if (strcmp("MYSLASTACCESS", token) == 0) {
+    } else if (strcmp("MYLASTACCESS", token) == 0) {
         return MYLASTACCESS;
     } else {
         return ERROR;
@@ -65,26 +64,45 @@ boolean decodeMessage(char *buf, char **id_client, char **file_name) {
         if (strcmp("CZP", token) == 0) {
             printf("Mensagem recebida com sucesso!\n");
         }
-    } else if (type == ERROR) {
-        fatal("Comando invalido\n");
-    }
-
+    } 
     return type;
+}
+
+void writeErrorMsg (char *string, int sa) {
+    write(sa, string, strlen(string));
+}
+
+int findId (char *id, char **id_vector, int num_clients) {
+    boolean found = FALSE;
+    int i = 0;
+    while (i < num_clients && !found) {
+        if (strcmp(id_vector[i], id) == 0) {
+            found = TRUE;
+            return i;
+        }
+        i++;
+    }
+    return -1;
 }
 
 int main(int argc, char *argv[])
 {
     int s, b, l, fd, sa, bytes, on = 1;
-    time_t last_access = NULL;
     char buf[BUF_SIZE];         /* buffer para arquivo de saída */
     struct sockaddr_in channel; /* mantém endereço IP */
     const char *delim = " ";    // delimitador de token
     char *token,
          *id_client,
          *file_name,
-         *msg;      
-    boolean msg_type;          
-    
+         msg[128];      
+    boolean msg_type;
+    int client_index;
+
+    char *v_ids [MAX_CLIENTS];
+    time_t v_lastacc [MAX_CLIENTS];
+    time_t now;
+    int num_clients = 0;
+
 
     /* Monta estrutura de endereços para vincular ao soquete. */
     memset(&channel, 0, sizeof(channel));
@@ -110,30 +128,69 @@ int main(int argc, char *argv[])
         The accept() function shall extract the first connection on the queue of pending connections, create a new socket
          with the same socket type protocol and address family as the specified socket, and allocate
           a new file descriptor for that socket.*/
-        if (sa < 0) fatal("accept failed");
-        read(sa, buf, BUF_SIZE); /* lê nome do arquivo do soquete e coloca no buffer */
+
+        if (sa < 0) {
+            writeErrorMsg("CZP ERROR\nConnection Failed\n", sa);
+            continue;
+        }
+
+        read(sa, buf, BUF_SIZE); // leio o que recebo do cliente e coloco no buffer
         
         // Acessa o buffer e separa as informacoes
         msg_type = decodeMessage(buf, &id_client, &file_name);
-
-        if (msg_type == MYGET) {
-            // abre o arquivo em file_name
+        
+        if (msg_type == ERROR) {
+            writeErrorMsg("CZP ERROR\nInvalid Command\n", sa);
+        } else if (msg_type == MYGET) {
+            // Verificar em qual index que o cliente esta
+            client_index = findId(id_client, v_ids, num_clients);
+            time(&now);
+            // Se ele nao estiver na lista, adiciona e atualiza o numero de clientes
+            if (client_index == -1) {
+                v_ids[num_clients] = strdup(id_client);
+                v_lastacc[num_clients] = now;
+                num_clients++;
+            } else {
+                // caso ele esteja, atualiza seu ultimo acesso
+                v_lastacc[client_index] = now;
+            }
+            // Abre o arquivo
             fd = open(file_name, O_RDONLY);
-            // caso nao consiga
-            if (fd < 0) 
-                fatal("open failed");
-            while (1) {
-                // lê o arquivo e grava um bloco de 4096 bytes no buffer
+            if (fd < 0) {
+                writeErrorMsg("CZP ERROR\nFile Not Found\n", sa);
+                close(sa);
+                continue;
+            }
+            
+            struct stat st;
+            fstat(fd, &st);
+            int content_len = st.st_size;
+            snprintf(msg, sizeof(msg), "CZP OK\nContent-Length: %d\n", content_len);
+            write(sa, msg, strlen(msg));
+
+            while(1) {
                 bytes = read(fd, buf, BUF_SIZE);
-                // verifica se é final do arquivo
                 if (bytes <= 0) break;
-                // imprime o bloco em SA
                 write(sa, buf, bytes);
             }
-        }
+            close(fd);
+        } else if (msg_type == MYLASTACCESS) {
+            char body[128];
+            client_index = findId(id_client, v_ids, num_clients);
+            if (client_index == -1) {
+                strcpy(body, "null\n");
+            } else {
+                char *time_str = ctime(&v_lastacc[client_index]);
+                strncpy(body, time_str, sizeof(body) - 1);
+                body[sizeof(body) - 1] = '\0'; 
+            }
+            int content_len = strlen(body);
+            snprintf(msg, sizeof(msg), "CZP OK\nContent-Length: %d\n", content_len);
 
-        
-        close(fd);  /* fecha arquivo */
+            write(sa, msg, strlen(msg));  
+            write(sa, body, content_len); 
+        }
         close(sa);  /* fecha conexão */
     }
+    free(v_ids);
 }
