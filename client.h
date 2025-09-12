@@ -34,7 +34,7 @@ void process_myget_message(char *filename,
                            int socket_desc);
 
 // Processamento de respostas de requests MyLastAccess bem-sucedidos
-void process_mylastaccess_message(char *content_start, size_t content_length);
+void process_mylastaccess_message(char *content_start, size_t content_length, int numBytes, char *buffer, int socket_desc);
 
 // Processamento de respostas do tipo OK
 void process_OK_message(char *buffer,

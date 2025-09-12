@@ -116,11 +116,42 @@ void process_myget_message(char *filename, char *content_start, size_t content_l
     printf("Arquivo salvo com sucesso!\n");
 }
 
-void process_mylastaccess_message(char *content_start, size_t content_length)
+void process_mylastaccess_message(char *content_start, size_t content_length, int numBytes, char *buffer, int socket_desc)
 {
-    if (content_start > 0)
+    int output_fd = 1; // saida padrao
+
+
+    // Calcula quantos bytes do corpo da mensagem já foram lidos na primeira chamada read()
+    size_t numBytes_already_read = numBytes - (content_start - buffer);
+    if (numBytes_already_read > content_length)
     {
-        write(1, content_start, content_length); /* escreve na saída padrão */
+        numBytes_already_read = content_length;
+    }
+
+    // Calcula quantos bytes ainda faltam ser lidos do socket
+    size_t remaining_bytes = content_length - numBytes_already_read;
+
+    // Escreve a primeira parte do corpo que já estava no buffer
+    if (numBytes_already_read > 0)
+    {
+        write(output_fd, content_start, numBytes_already_read);
+    }
+
+    // Entra em um loop para ler e escrever o restante do corpo da mensagem
+    while (remaining_bytes > 0)
+    {
+        size_t numBytesToRead;
+        if (remaining_bytes < BUF_SIZE)
+            numBytesToRead = remaining_bytes;
+        else
+            numBytesToRead = BUF_SIZE;
+
+        numBytes = read(socket_desc, buffer, numBytesToRead);
+        if (numBytes <= 0)
+            break; // Sai do loop em caso de erro ou fim da conexão
+
+        write(output_fd, buffer, numBytes);
+        remaining_bytes -= numBytes;
     }
 }
 
@@ -143,7 +174,7 @@ void process_OK_message(char *buffer, char *command, char *filename, int numByte
     // Processamento do MyLastAccess
     else if (strcmp(command, "MyLastAccess") == 0)
     {
-        process_mylastaccess_message(content_start, content_length);
+        process_mylastaccess_message(content_start, content_length, numBytes, buffer, socket_desc);
     }
 }
 
